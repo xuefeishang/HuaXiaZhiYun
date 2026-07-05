@@ -1,0 +1,251 @@
+
+package com.pricemanagement.controller;
+
+import com.pricemanagement.annotation.RateLimiter;
+import com.pricemanagement.constants.CommonStatus;
+import com.pricemanagement.dto.*;
+import com.pricemanagement.entity.OperationLog;
+import com.pricemanagement.entity.RefreshToken;
+import com.pricemanagement.entity.User;
+import com.pricemanagement.exception.TokenRefreshException;
+import com.pricemanagement.repository.UserRepository;
+import com.pricemanagement.service.CaptchaService;
+import com.pricemanagement.service.EmployeeIdService;
+import com.pricemanagement.service.LoginHistoryService;
+import com.pricemanagement.service.PermissionService;
+import com.pricemanagement.service.ProfileService;
+import com.pricemanagement.service.RefreshTokenService;
+import com.pricemanagement.util.JwtUtil;
+import com.pricemanagement.util.OperationLogHelper;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+@Slf4j
+@RestController
+@RequestMapping("/api/auth")
+@RequiredArgsConstructor
+public class AuthController {
+
+    private final UserRepository userRepository;
+    private final JwtUtil jwtUtil;
+    private final PasswordEncoder passwordEncoder;
+    private final OperationLogHelper operationLogHelper;
+    private final RefreshTokenService refreshTokenService;
+    private final CaptchaService captchaService;
+    private final EmployeeIdService employeeIdService;
+    private final PermissionService permissionService;
+    private final ProfileService profileService;
+    private final LoginHistoryService loginHistoryService;
+
+    @PostMapping("/login")
+    @RateLimiter(time = 60, count = 5, limitType = RateLimiter.LimitType.IP,
+            message = "登录尝试次数过多，请1分钟后再试")
+    public Result<?> login(@Validated @RequestBody LoginRequest loginRequest, HttpServletRequest httpRequest) {
+        String loginIdentifier = loginRequest.getUsername();
+        log.debug("Attempting login for: {}", loginIdentifier);
+
+        // 验证验证码（如果提供了）
+        if (loginRequest.getCaptchaKey() != null && loginRequest.getCaptchaCode() != null) {
+            if (!captchaService.validateCaptcha(loginRequest.getCaptchaKey(), loginRequest.getCaptchaCode())) {
+                    operationLogHelper.logError("用户认证", OperationLog.OperationType.LOGIN,
+                            "用户登录失败：验证码错误", loginIdentifier, "验证码错误或已过期");
+                    loginHistoryService.recordFailure(loginIdentifier, null, httpRequest, "验证码错误或已过期");
+                    return Result.error(400, "验证码错误或已过期");
+                }
+            }
+
+        try {
+            // 根据登录类型查找用户
+            Optional<User> userOptional;
+            String loginType = loginRequest.getLoginType();
+
+            if ("EMPLOYEE_ID".equals(loginType) || employeeIdService.isValidEmployeeId(loginIdentifier)) {
+                // 工号登录（6位数字）
+                userOptional = userRepository.findByEmployeeId(loginIdentifier);
+                if (userOptional.isEmpty()) {
+                    log.debug("User not found by employee ID: {}", loginIdentifier);
+                    operationLogHelper.logError("用户认证", OperationLog.OperationType.LOGIN,
+                            "用户登录失败：工号不存在", loginIdentifier, "工号不存在");
+                    loginHistoryService.recordFailure(loginIdentifier, null, httpRequest, "工号不存在");
+                    return Result.error(401, "用户名或密码错误");
+                }
+            } else {
+                // 用户名登录
+                userOptional = userRepository.findByUsername(loginIdentifier);
+                if (userOptional.isEmpty()) {
+                    log.debug("User not found by username: {}", loginIdentifier);
+                    operationLogHelper.logError("用户认证", OperationLog.OperationType.LOGIN,
+                            "用户登录失败：用户不存在", loginIdentifier, "用户不存在");
+                    loginHistoryService.recordFailure(loginIdentifier, null, httpRequest, "用户不存在");
+                    return Result.error(401, "用户名或密码错误");
+                }
+            }
+
+            User user = userOptional.get();
+
+            // 检查锁定状态
+            if (Boolean.TRUE.equals(user.getIsLocked())) {
+                log.debug("User account is locked: {}", loginIdentifier);
+                operationLogHelper.logError("用户认证", OperationLog.OperationType.LOGIN,
+                        "用户登录失败：账号被锁定", loginIdentifier, "账号已被锁定");
+                loginHistoryService.recordFailure(loginIdentifier, user, httpRequest, "账号已被锁定");
+                return Result.error(403, "账号已被锁定，请联系管理员");
+            }
+
+            if (!passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())) {
+                log.debug("Incorrect password for: {}", loginIdentifier);
+                operationLogHelper.logError("用户认证", OperationLog.OperationType.LOGIN,
+                        "用户登录失败：密码错误", loginIdentifier, "密码错误");
+                loginHistoryService.recordFailure(loginIdentifier, user, httpRequest, "密码错误");
+                return Result.error(401, "用户名或密码错误");
+            }
+
+            if (user.getStatus() != CommonStatus.ACTIVE) {
+                log.debug("User account is inactive: {}", loginIdentifier);
+                operationLogHelper.logError("用户认证", OperationLog.OperationType.LOGIN,
+                        "用户登录失败：账号被禁用", loginIdentifier, "账号已被禁用");
+                loginHistoryService.recordFailure(loginIdentifier, user, httpRequest, "账号已被禁用");
+                return Result.error(403, "账号已被禁用");
+            }
+
+            // 获取用户角色列表（从 UserRole 表）
+            List<String> roleCodes = permissionService.getUserRoleCodes(user.getId());
+            if (roleCodes.isEmpty()) {
+                log.debug("User has no active role: {}", loginIdentifier);
+                operationLogHelper.logError("用户认证", OperationLog.OperationType.LOGIN,
+                        "用户登录失败：账号无有效角色", loginIdentifier, "账号无有效角色");
+                loginHistoryService.recordFailure(loginIdentifier, user, httpRequest, "账号无有效角色");
+                return Result.error(403, "账号无有效角色，请联系管理员");
+            }
+            // 主角色：优先使用 UserRole 表的第一个角色，否则使用 User.role 枚举
+            String primaryRole = roleCodes.get(0);
+
+            // 获取用户权限列表
+            Set<String> permissions = permissionService.getUserPermissions(user.getId());
+
+            // 生成JWT令牌（包含角色列表和权限码）
+            String token = jwtUtil.generateToken(user.getId(), user.getUsername(), roleCodes, primaryRole, permissions);
+            log.debug("User logged in successfully: {} with roles: {}", loginIdentifier, roleCodes);
+
+            // 创建刷新令牌
+            RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getId(), user.getUsername(), httpRequest);
+
+            // 更新登录信息
+            user.setLastLoginTime(LocalDateTime.now());
+            user.setLastLoginIp(httpRequest.getRemoteAddr());
+            user.setLoginCount((user.getLoginCount() == null ? 0 : user.getLoginCount()) + 1);
+            userRepository.save(user);
+
+            // 记录登录成功日志
+            operationLogHelper.logSuccess("用户认证", OperationLog.OperationType.LOGIN,
+                    "用户登录成功", user.getUsername());
+            loginHistoryService.recordSuccess(user, httpRequest);
+
+            // 构建响应（包含角色列表）
+            LoginResponse response = new LoginResponse(token, user.getId(), user.getUsername(),
+                    user.getNickname(), primaryRole, roleCodes);
+
+            // 返回包含刷新令牌和权限的响应
+            return Result.success("登录成功", Map.of(
+                    "accessToken", token,
+                    "refreshToken", refreshToken.getToken(),
+                    "tokenType", "Bearer",
+                    "user", response,
+                    "permissions", permissions
+            ));
+        } catch (Exception e) {
+            log.error("Login error: {}", e.getMessage());
+            operationLogHelper.logError("用户认证", OperationLog.OperationType.LOGIN,
+                    "用户登录异常", loginRequest.getUsername(), e.getMessage());
+            loginHistoryService.recordFailure(loginRequest.getUsername(), null, httpRequest, "登录异常");
+            return Result.error(500, "登录异常：" + e.getMessage());
+        }
+    }
+
+    /**
+     * 获取验证码
+     */
+    @GetMapping("/captcha")
+    public Result<CaptchaResponse> getCaptcha(HttpServletRequest request) {
+        String ipAddress = request.getRemoteAddr();
+        CaptchaResponse captcha = captchaService.generateCaptcha(ipAddress);
+        return Result.success("获取验证码成功", captcha);
+    }
+
+    @PostMapping("/logout")
+    public Result<Void> logout(@RequestHeader(value = "Authorization", required = false) String token) {
+        log.debug("Logout request received");
+
+        // 获取当前用户并撤销其刷新令牌
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated()) {
+            String username = authentication.getName();
+            userRepository.findByUsername(username).ifPresent(user -> {
+                refreshTokenService.revokeUserTokens(user.getId());
+                log.debug("Revoked refresh tokens for user: {}", username);
+            });
+        }
+
+        return Result.success("退出成功");
+    }
+
+    /**
+     * 刷新访问令牌
+     */
+    @PostMapping("/refresh-token")
+    @RateLimiter(time = 60, count = 10, limitType = RateLimiter.LimitType.IP,
+            message = "令牌刷新次数过多，请1分钟后再试")
+    public Result<TokenRefreshResponse> refreshToken(@Validated @RequestBody TokenRefreshRequest request,
+                                                     HttpServletRequest httpRequest) {
+        try {
+            String refreshToken = request.getRefreshToken();
+            String newAccessToken = refreshTokenService.refreshAccessToken(refreshToken, httpRequest);
+
+            TokenRefreshResponse response = TokenRefreshResponse.builder()
+                    .accessToken(newAccessToken)
+                    .refreshToken(refreshToken)
+                    .tokenType("Bearer")
+                    .expiresIn(86400L) // 24小时
+                    .build();
+
+            return Result.success("令牌刷新成功", response);
+        } catch (TokenRefreshException e) {
+            log.warn("Token refresh failed: {}", e.getMessage());
+            return Result.error(401, e.getMessage());
+        }
+    }
+
+    @GetMapping("/profile")
+    public Result<?> getProfile() {
+        ProfileDTO profile = profileService.getCurrentProfile();
+        return Result.success("获取用户信息成功", Map.of(
+                "user", profile,
+                "permissions", profile.getPermissions()
+        ));
+    }
+
+    @PutMapping("/profile")
+    public Result<ProfileDTO> updateProfile(@Validated @RequestBody UpdateProfileRequest request) {
+        return Result.success("更新个人信息成功", profileService.updateCurrentProfile(request));
+    }
+
+    @PutMapping("/password")
+    public Result<Void> changePassword(@Validated @RequestBody ChangePasswordRequest request) {
+        profileService.changePassword(request);
+        return Result.success("密码修改成功，请重新登录");
+    }
+
+}

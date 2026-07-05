@@ -1,0 +1,79 @@
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Backend - Java
+backend/target/
+backend/*.log
+backend/.gradle/
+backend/build/
+
+# Frontend - Vue/Node
+frontend/node_modules/
+frontend/dist/
+frontend/.DS_Store
+frontend/package-lock.json
+frontend/yarn.lock
+frontend/pnpm-lock.yaml
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+.env.*.local
+.env.example
+.env.production
+
+# Production TLS certificates
+certs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+
+# Maven
+target/
+
+# Local backup directory (not in version control)
+backup/
+_backups/
+
+# Local source reference snapshots for migration planning
+_reference/
+
+# Internal operations & security management documents
+# (含生产配置位置、密码获取方式、应急联系 — 仅运维/安全负责人通过安全渠道分发)
+docs/dev/ops-internal/
+
+# Local Claude Code runtime state (个人开发环境，不应入仓)
+.claude/settings.local.json
+.codegraph/daemon.pid
+
+# AI 工具本地运行时/缓存（个人开发环境，不入仓）
+.claude/
+.agents/
+.codex/
+.cursor/
+.gstack/
+.remember/
+.codegraph/
+.mcp.json
+
+# 开发环境兜底配置（含本地开发凭据，禁止入仓，生产用环境变量注入）
+backend/src/main/resources/application-dev.yml
+
+# 去敏策略：GitHub 只上传去敏后的英文 README；中文文档一律不上传（仅本地保留）
+# 中文含企业真实名称，不得出现在公网仓库
+README.zh-CN.md
+docs/
+CLAUDE.md
+AGENTS.md

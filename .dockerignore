@@ -1,0 +1,34 @@
+# Docker 构建忽略文件
+
+# Git
+.git
+.gitignore
+
+# IDE
+.idea
+.vscode
+*.iml
+
+# 构建产物
+target/
+dist/
+node_modules/
+
+# 文档
+*.md
+!README.md
+plan/
+
+# 环境文件
+.env
+.env.*
+*.local
+
+# 日志
+logs/
+*.log
+
+# 临时文件
+*.tmp
+*.bak
+.DS_Store
