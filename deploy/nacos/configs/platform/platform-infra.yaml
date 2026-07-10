@@ -1,0 +1,72 @@
+huaxia:
+  infrastructure:
+    mysql:
+      host: 127.0.0.1
+      port: 13306
+      database: huaxia_zhiyun
+      username-env: MYSQL_USER
+      password-env: MYSQL_PASSWORD
+    redis:
+      host: 127.0.0.1
+      port: 16379
+      password-env: REDIS_PASSWORD
+    rabbitmq:
+      host: 127.0.0.1
+      amqp-port: 15672
+      management-port: 15673
+      username-env: RABBITMQ_DEFAULT_USER
+      password-env: RABBITMQ_DEFAULT_PASS
+    minio:
+      endpoint: http://127.0.0.1:19000
+      console: http://127.0.0.1:19001
+      access-key-env: MINIO_ROOT_USER
+      secret-key-env: MINIO_ROOT_PASSWORD
+  platform-event:
+    outbox:
+      enabled: false
+      dispatcher-enabled: false
+      table: platform_event_outbox
+      exchange: platform.event.topic
+      dead-letter-exchange: platform.event.dlx
+      sample-queue: platform.event.audit.sample
+      dead-letter-queue: platform.event.dead-letter
+      routing-key-prefix: platform
+      retry-max-attempts: 5
+      retry-backoff-seconds: 30
+      claim-lock-seconds: 120
+      batch-size: 50
+      idempotency-key-required: true
+  file-storage:
+    enabled: false
+    provider: minio
+    bucket: huaxia-platform-files
+    endpoint: http://127.0.0.1:19000
+    console: http://127.0.0.1:19001
+    access-key-env: MINIO_ROOT_USER
+    secret-key-env: MINIO_ROOT_PASSWORD
+    object-key-prefix: platform
+    create-bucket-if-missing: true
+    presigned-download-ttl-minutes: 10
+    max-object-size-mb: 50
+    default-visibility: TENANT_INTERNAL
+    allowed-visibility:
+      - PRIVATE
+      - TENANT_INTERNAL
+  scheduler:
+    enabled: false
+    provider: xxl-job
+    admin-address: http://127.0.0.1:18088/xxl-job-admin
+    access-token-env: XXL_JOB_ACCESS_TOKEN
+    executor:
+      app-name: platform-scheduler-smoke
+      address: http://host.docker.internal:19999/
+      registration-mode: auto
+    retry:
+      default-fail-retry-count: 0
+      max-fail-retry-count: 3
+    pause:
+      rollback-trigger-status: 0
+      fallback-to-legacy-scheduler: true
+  gateway:
+    enabled: false
+    fallback-to-legacy-direct: true

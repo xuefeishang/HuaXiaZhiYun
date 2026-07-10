@@ -1,0 +1,52 @@
+{
+  "namespaces": [
+    {
+      "id": "huaxia-dev",
+      "name": "HuaXia ZhiYun Dev",
+      "description": "Development namespace for HuaXia ZhiYun layered configuration."
+    },
+    {
+      "id": "huaxia-prod-template",
+      "name": "HuaXia ZhiYun Prod Template",
+      "description": "Production template namespace with placeholders only."
+    }
+  ],
+  "configs": [
+    {
+      "namespaceId": "huaxia-dev",
+      "group": "COMMON",
+      "dataId": "huaxia-common.yaml",
+      "file": "configs/common/huaxia-common.yaml"
+    },
+    {
+      "namespaceId": "huaxia-dev",
+      "group": "PLATFORM",
+      "dataId": "platform-infra.yaml",
+      "file": "configs/platform/platform-infra.yaml"
+    },
+    {
+      "namespaceId": "huaxia-dev",
+      "group": "PLATFORM",
+      "dataId": "platform-gateway.yaml",
+      "file": "configs/platform/platform-gateway.yaml"
+    },
+    {
+      "namespaceId": "huaxia-dev",
+      "group": "MODULE",
+      "dataId": "pricing-compat.yaml",
+      "file": "configs/module/pricing-compat.yaml"
+    },
+    {
+      "namespaceId": "huaxia-dev",
+      "group": "ENVIRONMENT",
+      "dataId": "dev.yaml",
+      "file": "configs/environment/dev.yaml"
+    },
+    {
+      "namespaceId": "huaxia-prod-template",
+      "group": "ENVIRONMENT",
+      "dataId": "prod-template.yaml",
+      "file": "configs/environment/prod-template.yaml"
+    }
+  ]
+}

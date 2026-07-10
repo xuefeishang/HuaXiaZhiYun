@@ -1,0 +1,17 @@
+spring:
+  profiles:
+    active: prod
+
+huaxia:
+  environment:
+    name: prod
+    nacos:
+      namespace: huaxia-prod
+  infrastructure:
+    secret-source: external-secret-manager
+    database-backup-required: true
+  observability:
+    trace-enabled: true
+    log-trace-id-required: true
+  readiness:
+    pricing-refactor-allowed: false

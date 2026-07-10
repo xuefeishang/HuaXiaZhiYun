@@ -1,0 +1,18 @@
+spring:
+  profiles:
+    active: dev
+
+huaxia:
+  environment:
+    name: dev
+    nacos:
+      namespace: huaxia-dev
+    docker:
+      mysql-data-dir: F:/mysql/data
+  observability:
+    trace-enabled: true
+    log-trace-id-required: true
+    loki-url: http://127.0.0.1:13100
+    trace-label: trace_id
+  readiness:
+    pricing-refactor-allowed: false

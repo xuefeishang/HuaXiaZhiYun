@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: platform-gateway
+  cloud:
+    gateway:
+      enabled: ${PLATFORM_GATEWAY_ENABLED:true}
+      discovery:
+        locator:
+          enabled: ${PLATFORM_GATEWAY_DISCOVERY_LOCATOR_ENABLED:false}
+      server:
+        webflux:
+          routes:
+            - id: pricing-compat-static
+              uri: ${PRICING_COMPAT_URI:http://localhost:8080}
+              predicates:
+                - Path=/compat/pricing/**
+              filters:
+                - StripPrefix=2
+                - AddRequestHeader=X-Huaxia-Route-Mode, static
+                - AddRequestHeader=X-Huaxia-Legacy-Compat, price-management-compat
+    sentinel:
+      scg:
+        order: ${PLATFORM_GATEWAY_SENTINEL_FILTER_ORDER:-100}
+        fallback:
+          mode: response
+          response-status: 429
+          content-type: application/json
+          response-body: '{"code":"PLATFORM_GATEWAY_RATE_LIMITED","message":"Request was rate limited by Sentinel gateway rule.","routeId":"pricing-compat-static"}'
+
+platform:
+  gateway:
+    authentication-required: ${PLATFORM_GATEWAY_AUTH_REQUIRED:false}
+    auth-mode: ${PLATFORM_GATEWAY_AUTH_MODE:pass-through}
+    route-mode: ${PLATFORM_GATEWAY_ROUTE_MODE:static}
+    pricing-compat-uri: ${PRICING_COMPAT_URI:http://localhost:8080}
+    sentinel:
+      enabled: ${PLATFORM_GATEWAY_SENTINEL_ENABLED:true}
+      route-id: ${PLATFORM_GATEWAY_SENTINEL_ROUTE_ID:pricing-compat-static}
+      qps: ${PLATFORM_GATEWAY_SENTINEL_QPS:2}
+      interval-sec: ${PLATFORM_GATEWAY_SENTINEL_INTERVAL_SEC:1}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      probes:
+        enabled: true

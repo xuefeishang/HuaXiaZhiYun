@@ -1,12 +1,12 @@
 # Enterprise Application Platform
 
-An enterprise-grade application platform that evolves from a real business system (`price-management-system`) used as its first business sample. The goal is not to rewrite an empty platform, nor to migrate the legacy system as-is, but to continuously validate that core business features keep working while the platform foundation is being built.
+An enterprise-grade application platform. The current priority is to build the platform foundation and platform rules first. The legacy `price-management-system` remains as a compatibility source and later real-business validation sample, but it is not migrated as-is and does not define the target architecture.
 
 ## Core Approach
 
-A **dual-track** strategy:
+A **platform-first** strategy:
 
-> Platform capabilities must be validated against real, accepted features of `price-management-system`; every legacy migration must in turn validate the platform boundaries.
+> Platform capabilities are built first, then validated against real business flows. Legacy pricing capabilities are kept compatible and later reconstructed according to platform rules instead of being moved wholesale.
 
 First-principles questions driving the design:
 
@@ -25,7 +25,7 @@ First-principles questions driving the design:
 | Multi-end frontend | uni-app Vue 3 + TypeScript + Pinia — H5 / App / WeChat Mini Program |
 | Workflow / approvals | Currently inherits the legacy `approval_*` tables and `ApprovalService`; target is an approval center + Flowable execution core + per-module adapters |
 | Database | MySQL 8 + Redis 7 (degrades to in-memory cache) |
-| Authorized data & analytics | Target: data-catalog + semantic-layer + dashboard + form-builder + warehouse; first validated with pricing data, analytics served initially via report tables / views / snapshots |
+| Authorized data & analytics | Target: data-catalog + semantic-layer + dashboard + form-builder + warehouse; validated with controlled business datasets, analytics served initially via report tables / views / snapshots |
 | Authentication | JWT access/refresh tokens + external API-key HMAC |
 | Platform events | Target: a transactional `platform_event_outbox` with async consumption and idempotent retries |
 | Deployment | Docker + Nginx |
@@ -34,21 +34,20 @@ First-principles questions driving the design:
 
 | Layer | Unit | Role |
 | --- | --- | --- |
-| backend | `platform` | Platform capability layer — identity, permissions, menus, audit, notifications, approval center, platform events. Depends on no business module. |
-| backend / platform | `data-catalog` | Definitions of authorizable, auditable data resources — the data entry point for personal pages, cockpits, dashboards, and scenario forms. |
-| backend / platform | `semantic-layer` | Abstracts tables, views, and snapshots into metrics, dimensions, and data scopes so the frontend never queries business tables directly. |
-| backend / platform | `dashboard` | Scenario cockpits, custom dashboards, and metric components — always accessed through the catalog, semantic layer, and data-scope resolver. |
-| backend / platform | `form-builder` | Scenario forms, field rules, validation, and permission control. |
-| backend / platform | `warehouse` | Report tables, views, and snapshots for metric reuse and business analytics. |
-| backend | `modules` | Business capability layer. Modules may depend on `platform` and `shared`, but never directly on another module's Repository or Entity. |
-| backend / modules | `pricing` | First business sample — validates permissions, approvals, notifications, catalog, semantic layer, dashboards, and forms against real legacy features. |
-| backend / modules | `product` | Product business capabilities. |
-| backend / modules | `masterdata` | Master data — customers, organizations, materials, base records. |
-| backend | `shared` | Business-agnostic infrastructure — utilities, base types, common exceptions, technical adapters. |
-| frontend | `platform` | Frontend platform shell — layout, navigation, permission directives, dictionary display, shared state, component conventions, API client, design tokens. |
-| frontend | `modules` | Business page layer — pricing, product, masterdata pages built on platform capabilities. |
+| backend | `shared/*` | Business-agnostic shared libraries: core, web, security, persistence, event. |
+| backend | `platform/*` | Platform capability services: gateway, identity, authorization, dictionary, workflow, notification, audit, scheduler, file, observability, data catalog, semantic layer, dashboard, form builder, warehouse. Platform services do not depend on business services. |
+| backend | `modules/*-service` | Business services. Services may depend on platform public contracts and shared libraries, but never directly on another business service's Repository, Entity, or internal Service. |
+| backend / modules | `pricing-service` | Pricing business module. It is reconstructed later according to platform rules and can validate permissions, approvals, notifications, catalog, semantic layer, dashboards, and forms against real legacy features. |
+| backend / modules | `product-service` | Product business capabilities. |
+| backend / modules | `masterdata-service` | Master data — customers, organizations, materials, base records. |
+| backend | `legacy/price-management-compat` | Compatibility service for the old `com.pricemanagement` code. It keeps legacy paths running while later thin slices are reconstructed into platform and business services. |
+| backend | `deploy/*` | docker-compose, Kubernetes, and Jenkins deployment assets. |
+| frontend | `apps/*` | PC frontend application entries such as `pc-admin`, `pc-workbench`, and `pricing-compat`; apps assemble routes, layouts, menus, and module public entries. |
+| frontend | `platform/*` | Frontend platform capabilities: shell, navigation, permission directives, dictionary display, shared state, component conventions, API client, and design tokens. |
+| frontend | `modules/*` | Business frontend modules such as pricing, product, and masterdata. Modules expose public entries and are assembled by apps. |
+| frontend | `legacy/*` | Compatibility area for old flat `views/api/components`; touched features move into apps, platform, modules, or shared. |
 
-The first phase is a modular monolith. Cross-module synchronous queries go through a Facade; cross-module asynchronous collaboration goes through the platform event Outbox. No rollback switches or compatibility windows — legacy core paths are not replaced blindly.
+The platform is supported by a microservice foundation from the start: service discovery, centralized configuration, gateway routing, rate limiting, messaging, observability, scheduling, file storage, and CI/CD are part of the target baseline. Business boundaries are governed by platform services, business services, shared libraries, legacy compatibility services, Facade, Adapter, Provider, and Outbox contracts. Without rollback switches or compatibility windows, legacy core paths are not replaced blindly.
 
 ## Getting Started
 
@@ -62,7 +61,7 @@ Backend:
 
 ```bash
 cd backend
-mvnw spring-boot:run
+mvn spring-boot:run
 ```
 
 PC frontend:

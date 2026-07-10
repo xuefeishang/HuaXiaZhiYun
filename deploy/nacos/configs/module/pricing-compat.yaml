@@ -1,0 +1,16 @@
+huaxia:
+  modules:
+    pricing-compat:
+      legacy-direct-path-enabled: true
+      platform-rewrite-enabled: false
+      migration-ready-gate-required: true
+      samples:
+        price-query:
+          validates-platform-capability: data-scope
+          enabled: false
+        price-publish:
+          validates-platform-capability: event-outbox
+          enabled: false
+      rollback:
+        keep-legacy-route: true
+        disable-new-dispatcher-before-cutover: true

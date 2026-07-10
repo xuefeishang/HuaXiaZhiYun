@@ -1,0 +1,21 @@
+huaxia:
+  platform:
+    name: HuaXia ZhiYun Enterprise Platform
+    timezone: Asia/Shanghai
+    locale: zh-CN
+    api:
+      response-format: unified
+      trace-header: X-Huaxia-Trace-Id
+      tenant-header: X-Tenant-Id
+  security:
+    password-policy:
+      min-length: 12
+      require-number: true
+      require-symbol: true
+    jwt:
+      access-token-ttl-minutes: 30
+      refresh-token-ttl-days: 7
+  audit:
+    enabled: true
+    include-request-body: false
+    include-response-body: false

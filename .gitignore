@@ -47,6 +47,10 @@ target/
 backup/
 _backups/
 
+# Local credential registry and environment values (never upload)
+docs/info/
+deploy/docker-compose/*.env.example
+
 # Local source reference snapshots for migration planning
 _reference/
 

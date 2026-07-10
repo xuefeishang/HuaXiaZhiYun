@@ -123,19 +123,19 @@ ON DUPLICATE KEY UPDATE permission_name = VALUES(permission_name);
 -- 9. 初始化角色权限关联 - ADMIN拥有所有权限
 INSERT INTO sys_role_permission (role_id, permission_id, created_time)
 SELECT 1, id, NOW() FROM sys_permission
-ON DUPLICATE KEY UPDATE created_time = created_time;
+ON DUPLICATE KEY UPDATE created_time = sys_role_permission.created_time;
 
 -- 10. 初始化角色权限关联 - EDITOR拥有产品、价格、分类、产地、客户相关权限
 INSERT INTO sys_role_permission (role_id, permission_id, created_time)
 SELECT 2, id, NOW() FROM sys_permission
 WHERE permission_code IN ('home:view', 'product:view', 'product:create', 'product:edit', 'price:view', 'price:edit', 'category:view', 'category:edit', 'origin:view', 'origin:edit', 'customer:view', 'customer:edit')
-ON DUPLICATE KEY UPDATE created_time = created_time;
+ON DUPLICATE KEY UPDATE created_time = sys_role_permission.created_time;
 
 -- 11. 初始化角色权限关联 - VIEWER仅拥有查看权限
 INSERT INTO sys_role_permission (role_id, permission_id, created_time)
 SELECT 3, id, NOW() FROM sys_permission
 WHERE permission_code LIKE '%:view'
-ON DUPLICATE KEY UPDATE created_time = created_time;
+ON DUPLICATE KEY UPDATE created_time = sys_role_permission.created_time;
 
 -- 12. 为现有用户生成工号
 UPDATE sys_user SET employee_id = LPAD(id, 6, '0') WHERE employee_id IS NULL;

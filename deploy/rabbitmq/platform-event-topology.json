@@ -1,0 +1,42 @@
+{
+  "exchanges": [
+    {
+      "name": "platform.event.topic",
+      "type": "topic",
+      "durable": true,
+      "autoDelete": false
+    },
+    {
+      "name": "platform.event.dlx",
+      "type": "topic",
+      "durable": true,
+      "autoDelete": false
+    }
+  ],
+  "queues": [
+    {
+      "name": "platform.event.audit.sample",
+      "durable": true,
+      "arguments": {
+        "x-dead-letter-exchange": "platform.event.dlx"
+      }
+    },
+    {
+      "name": "platform.event.dead-letter",
+      "durable": true,
+      "arguments": {}
+    }
+  ],
+  "bindings": [
+    {
+      "source": "platform.event.topic",
+      "destination": "platform.event.audit.sample",
+      "routingKey": "platform.#"
+    },
+    {
+      "source": "platform.event.dlx",
+      "destination": "platform.event.dead-letter",
+      "routingKey": "#"
+    }
+  ]
+}
